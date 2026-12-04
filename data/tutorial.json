@@ -30,7 +30,7 @@
       },
       {
         "id": "drill",
-        "text": "Up top, the drill is boring down to floor 2. Each floor it finishes is new rock to build in.",
+        "text": "Floor 1 was dug before you arrived, ready to build in. Up top, the drill is now boring down to floor 2; each floor it finishes is new rock to build in.",
         "hint": "The drill's ❚❚ pauses it, if you'd rather it waited; ▶ starts it again.",
         "highlight": "hud:drill",
         "unlocks": ["hud:drill"],
