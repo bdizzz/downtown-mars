@@ -1366,6 +1366,34 @@ kbd {
 .tool-cost { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
 .tool-cost.short { color: #ff8a6c; }
 .tool-bar .done { margin-left: auto; }
+/* Sizes & layouts (#610): the pick on a button, and a popover of mini diagrams, a row per size. */
+.sizes-layouts { position: relative; display: inline-flex; }
+/* Open, over the build rail (both sit at z 6). */
+.dock:has(.sizes-pop) { z-index: 7; }
+.sizes-btn { display: inline-flex; align-items: center; gap: 6px; }
+.sizes-btn .pick { font-weight: 600; white-space: nowrap; }
+.sizes-btn.on { border-color: var(--accent); }
+.layout-diagram { display: block; flex-shrink: 0; }
+.layout-diagram polygon { fill: #ffffff0d; stroke: #a88d7c55; stroke-width: 0.6; }
+.layout-diagram polygon.on { fill: var(--cat, var(--accent)); stroke: #1a0f0d; stroke-width: 0.8; }
+.layout-diagram .shaft { fill: none; stroke: #7fb0e0; stroke-width: 1.6; stroke-dasharray: 2 1.5; opacity: 0.8; }
+.panel.sizes-pop {
+  position: absolute; bottom: calc(100% + 10px); left: 0; z-index: 5; min-width: 240px; padding: 9px 11px;
+  display: flex; flex-direction: column; gap: 8px; animation: card-in 0.1s ease-out;
+}
+.size-row { display: flex; flex-direction: column; gap: 4px; border-radius: 4px; }
+.size-row.short .size-cards { opacity: 0.55; }
+.size-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; font-size: 12px; }
+.size-name { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; font-size: 12.5px; }
+.size-head .why { flex-basis: 100%; color: var(--tone-bad); font-size: 11.5px; }
+.size-cards { display: flex; gap: 6px; }
+.layout-card {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 6px 3px; cursor: pointer;
+  background: var(--well); color: var(--muted); border: 1px solid var(--edge); border-radius: 5px; font: inherit; font-size: 11.5px;
+}
+.layout-card:hover { border-color: var(--edge-hi); color: var(--text); }
+.layout-card.on { border-color: var(--accent); color: var(--text); box-shadow: 0 0 0 1px var(--accent); }
+.sizes-foot { margin: 0; font-size: 11.5px; }
 .tool-bar .dock-hint { margin-left: 0; padding-left: 0; flex: 1 1 80px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tool-bar .dock-hint.cam-keys { flex: 0 1 auto; margin-left: auto; opacity: 0.75; }
 /* Clear of the rail. */

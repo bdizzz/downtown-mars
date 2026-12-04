@@ -69,7 +69,7 @@ The essentials:
 | 1 – 7 | Open a group on the build rail: Access, Homes, Food & water, Air & power, Community, Industry, Storage (again to close) |
 | Space | Pause / resume |
 | − + | Slower / faster |
-| R, Z, X | Rotate, corridor tool, demolish (in Build) |
+| R, Z, X | Turn the room (its next layout), corridor tool, demolish (in Build) |
 | ⌘Z / Ctrl+Z | Undo your last placement |
 | ↑ ↓ | Floor up / down |
 | ? | All the controls |

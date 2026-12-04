@@ -845,7 +845,6 @@ export function App() {
                   resources={snapshot.resources}
                   highlight={highlight}
                   deposits={snapshot.holeGates}
-                  rotate={rotate}
                   reveal={reveal}
                 />
               )}

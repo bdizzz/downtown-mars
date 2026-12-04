@@ -14,7 +14,7 @@ const GENERAL: [string, string][] = [
   ["Space", "Pause / resume, at the speed you had"],
   ["− +", "Slower / faster (1×, 2×, 4×)"],
   ["Esc", "Put down the tool, close a panel or mode, or open the menu"],
-  ["R", "Rotate the room you're placing (in Build)"],
+  ["R", "Turn the room you're placing to its next layout (in Build); Sizes & layouts shows them all"],
   ["[ ]", "Previous / next hole"],
   [DEMOLISH_KEY, "Demolish tool (in Build)"],
   [CORRIDOR_KEY, "Corridor tool (in Build): drag to snake a corridor along the borders, confirm on release; Shift fills in"],
