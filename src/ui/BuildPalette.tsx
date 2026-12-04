@@ -580,11 +580,13 @@ function SizesLayouts({ tile, def, shape, pick, resources, deposits, lining, hig
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="dialog"
+        aria-label={`Sizes & layouts: ${pickLabel(tile, def, shape) || def.name}`}
         title={`Sizes & layouts: every size and shape this room comes in${layouts > 1 ? " (R turns it)" : ""}`}
       >
+        {/* Compact: the room's name is just beside it, so only the shape. */}
         {!surface && <LayoutDiagramSvg shape={shape} size={0.42} />}
-        <span className="dock-label">Sizes &amp; layouts</span>
-        <span className="pick">{pickLabel(tile, def, shape)}</span>
+        <span className="pick">{surface ? "Sizes" : shapeText(shape)}</span>
+        <span className="caret" aria-hidden>▾</span>
         {layouts > 1 && <kbd>R</kbd>}
       </button>
       {open && (

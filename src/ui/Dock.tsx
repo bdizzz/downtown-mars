@@ -89,14 +89,24 @@ export function Dock({ mode, setMode, highlight, jobs, office, reveal = SHOW_ALL
     const dock = dockRef.current;
     const main = dock?.closest<HTMLElement>(".main");
     if (!dock || !main) return;
-    const measure = () => main.style.setProperty("--dock-clear", `${Math.max(0, Math.round(main.getBoundingClientRect().bottom - dock.getBoundingClientRect().top))}px`);
+    const measure = () => {
+      const bottom = main.getBoundingClientRect().bottom;
+      main.style.setProperty("--dock-clear", `${Math.max(0, Math.round(bottom - dock.getBoundingClientRect().top))}px`);
+      // Just the strip and the mode buttons (not the deputy's card above them): the build rail ends above these (#610).
+      const tops = [...dock.children].filter((c) => !c.classList.contains("dock-aside") && (c as HTMLElement).offsetHeight > 0).map((c) => c.getBoundingClientRect().top);
+      main.style.setProperty("--strip-clear", `${tops.length ? Math.max(0, Math.round(bottom - Math.min(...tops))) : 0}px`);
+    };
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(dock);
     watch.observe(main);
+    // The tool bar slides in: measure again once it has landed.
+    dock.addEventListener("animationend", measure);
     return () => {
       watch.disconnect();
+      dock.removeEventListener("animationend", measure);
       main.style.removeProperty("--dock-clear");
+      main.style.removeProperty("--strip-clear");
     };
   }, []);
   return (

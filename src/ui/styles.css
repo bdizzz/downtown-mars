@@ -1273,7 +1273,8 @@ kbd {
 .dock-hint.bad { color: #ff9a7c; margin-left: 0; }
 
 /* ---- Building: the rail down the left edge, a group's tiles beside it, the tool bar ---- */
-.build-rail { position: absolute; left: 10px; top: 10px; bottom: 64px; z-index: 6; display: flex; align-items: flex-start; gap: 8px; pointer-events: none; zoom: var(--ui-scale, 1); }
+/* It ends above the tool bar however tall that grows (--strip-clear, measured by the dock; the rail is zoomed, so divided back out). */
+.build-rail { position: absolute; left: 10px; top: 10px; bottom: calc((var(--strip-clear, 54px) + 10px) / var(--ui-scale, 1)); z-index: 6; display: flex; align-items: flex-start; gap: 8px; pointer-events: none; zoom: var(--ui-scale, 1); }
 .build-rail > .rail { pointer-events: auto; }
 .rail { display: flex; flex-direction: column; gap: 3px; padding: 4px; max-height: 100%; overflow-y: auto; scrollbar-width: none; box-sizing: border-box; }
 .build-rail.active .rail { border-color: #7a3a16; box-shadow: var(--bevel), 0 0 0 1px rgba(224, 122, 63, 0.55), 0 0 16px rgba(224, 122, 63, 0.3), var(--float); }
@@ -1372,6 +1373,15 @@ kbd {
 .dock:has(.sizes-pop) { z-index: 7; }
 .sizes-btn { display: inline-flex; align-items: center; gap: 6px; }
 .sizes-btn .pick { font-weight: 600; white-space: nowrap; }
+.sizes-btn .caret { font-size: 9px; opacity: 0.7; margin-left: -2px; }
+/* Where the strip is narrow, the camera keys give way so the tool bar stays short. */
+@media (max-width: 1200px) {
+  .tool-bar .dock-hint.cam-keys { display: none; }
+  /* The name, Sizes & layouts, the cost and Done on one row; the walls on their own below it. */
+  .tool-bar .tool-group.walls { order: 1; flex-basis: 100%; }
+  .tool-bar .dock-hint.bad { order: 2; flex-basis: 100%; }
+  .tool-bar:has(.walls) > .dock-sep { display: none; }
+}
 .sizes-btn.on { border-color: var(--accent); }
 .layout-diagram { display: block; flex-shrink: 0; }
 .layout-diagram polygon { fill: #ffffff0d; stroke: #a88d7c55; stroke-width: 0.6; }
@@ -1395,7 +1405,8 @@ kbd {
 .layout-card.on { border-color: var(--accent); color: var(--text); box-shadow: 0 0 0 1px var(--accent); }
 .sizes-foot { margin: 0; font-size: 11.5px; }
 .tool-bar .dock-hint { margin-left: 0; padding-left: 0; flex: 1 1 80px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tool-bar .dock-hint.cam-keys { flex: 0 1 auto; margin-left: auto; opacity: 0.75; }
+/* No width of its own (basis 0), so it fills what's left and trims itself rather than pushing Done onto a second row. */
+.tool-bar .dock-hint.cam-keys { flex: 1 1 0; min-width: 40px; text-align: right; opacity: 0.75; }
 /* Clear of the rail. */
 .cam-readout, .event-cards { left: 90px; }
 .event-cards { top: 40px; }
@@ -1586,7 +1597,7 @@ kbd {
   /* The rail folds away until Build is on, opened from its dock button. */
   .mode-btn.phone-mode { display: flex; }
   .build-rail:not(.active):not(.rail-leave) { display: none; }
-  .build-rail { left: 6px; top: 32px; bottom: 70px; gap: 6px; }
+  .build-rail { left: 6px; top: 32px; bottom: calc((var(--strip-clear, 60px) + 10px) / var(--ui-scale, 1)); gap: 6px; }
   .rail-btn { width: 44px; min-height: 42px; }
   .rail-btn .label { display: none; }
   .build-flyout { flex-direction: column-reverse; gap: 6px; flex: 1; min-width: 0; }
