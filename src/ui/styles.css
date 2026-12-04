@@ -1375,8 +1375,11 @@ kbd {
 .sizes-btn .pick { font-weight: 600; white-space: nowrap; }
 .sizes-btn .caret { font-size: 9px; opacity: 0.7; margin-left: -2px; }
 /* Where the strip is narrow, the camera keys give way so the tool bar stays short. */
-@media (max-width: 1200px) {
-  .tool-bar .dock-hint.cam-keys { display: none; }
+/* Goes by the tool bar's own width (what's left beside the mode buttons), not the window's. */
+.dock > .tool-bar { container: toolbar / inline-size; }
+/* First the camera keys give way, keeping it one row; only when even that won't fit, a second row. */
+@container toolbar (max-width: 960px) { .tool-bar .dock-hint.cam-keys { display: none; } }
+@container toolbar (max-width: 860px) {
   /* The name, Sizes & layouts, the cost and Done on one row; the walls on their own below it. */
   .tool-bar .tool-group.walls { order: 1; flex-basis: 100%; }
   .tool-bar .dock-hint.bad { order: 2; flex-basis: 100%; }
