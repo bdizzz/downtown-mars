@@ -7,7 +7,7 @@ description: Start the web game's dev server, the Godot viewer, or both, for a t
 
 Tickets go by issue number: `#212` or `212` is issue 212 (its `212-…` branch). Old ids still work (`t6` or `T-006` finds T-006's issue's branch, or an older `t-006-…` one). Pass them to the script as typed; say `#N` back to Bryon. The engine is `web` if he names none.
 
-Bryon plays his own web game on port 5173 and his own Godot game with its bridge on 17878, saving to `~/.downtown-mars/saves`. Never touch either: every other checkout's web server gets a port from 5174 up (a different origin, so separate saves), and its Godot viewer a bridge port from 7980 up and a scratch saves folder of its own.
+Bryon plays his own web game on port 5380 and his own Godot game with its bridge on 17878, saving to `~/.downtown-mars/saves`. Never touch either: every other checkout's web server gets a port from 5381 up (a different origin, so separate saves), and its Godot viewer a bridge port from 7980 up and a scratch saves folder of its own.
 
 ## 1. Work out the commands
 

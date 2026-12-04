@@ -17,7 +17,8 @@
 //                       web is { port, url, command, running } and
 //                       godot is { port, saves, command, stop, running }
 //
-// Web ports start at 5174: 5173 is Bryon's own game (and its saves). Each port is
+// Web ports start at 5381: 5380 is Bryon's own game (and its saves), and the block
+// stays clear of Vite's default 5173 and up, which other projects use. Each port is
 // its own origin, so each branch gets its own saves too. If a dev server is
 // already serving that checkout, it's reused (command is null).
 //
@@ -32,8 +33,8 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const FIRST_PORT = 5174;
-const LAST_PORT = 5199;
+const FIRST_PORT = 5381;
+const LAST_PORT = 5399;
 const FIRST_BRIDGE_PORT = 7980;
 const LAST_BRIDGE_PORT = 7999;
 const ENGINES = ["web", "godot", "both"];
@@ -193,7 +194,7 @@ const result = { dir: tree.dir, branch: tree.branch };
 
 // The web game: already being served? Reuse it.
 if (wantWeb) {
-  const running = servedFrom(5173, LAST_PORT);
+  const running = servedFrom(FIRST_PORT - 1, LAST_PORT);
   const port = running ?? (await freePort(FIRST_PORT, LAST_PORT));
   const command = running ? null : `cd ${dirArg} && ${install ? "npm install && " : ""}npm run dev -- --port ${port} --strictPort`;
   result.web = { port, url: `http://localhost:${port}/`, command, running: !!running };

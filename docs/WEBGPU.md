@@ -4,7 +4,7 @@ Bryon, Oct 1, 2026: before considering a native macOS port for better graphics, 
 
 ## How to try it
 
-Open the game with `?renderer=webgpu` (http://localhost:5173/?renderer=webgpu). The console says which backend it got ("WebGPU", or "WebGL 2 fallback" on browsers without WebGPU). Without the flag nothing changes.
+Open the game with `?renderer=webgpu` (http://localhost:5380/?renderer=webgpu). The console says which backend it got ("WebGPU", or "WebGL 2 fallback" on browsers without WebGPU). Without the flag nothing changes.
 
 ## Findings (first spike)
 
