@@ -6,7 +6,7 @@ import { config } from "../sim/config";
 import { missingCost, siteRefusal, withExtra } from "../sim/costs";
 import { roomDef, roomDefs, type RoomDef } from "../sim/rooms";
 import { BUILD_GROUPS, buildTiles, CORRIDOR_KEY, DEMOLISH_KEY, groupOf, groupOfRoom, HOTKEYS, sectionInfo, shapesFor, surfaceOnly, variantLabel, type BuildGroup, type BuildTile } from "../view/buildCatalog";
-import { SIZE_NAMES } from "../view/roomCard";
+import { hasChoices, layoutDiagram, pickLabel, shapeHint, shapeKey, shapeText, sizeRows, type Shape } from "../view/sizeLayouts";
 import { RoomCard } from "./RoomCard";
 import { Amounts } from "./Cost";
 import { Icon } from "./Icon";
@@ -469,7 +469,6 @@ interface BarProps {
   tool: Tool;
   setTool: (t: Tool) => void;
   resources: Record<string, number>;
-  rotate: () => void;
   highlight: string | null;
   deposits: string[];
   lining: string;
@@ -540,12 +539,108 @@ function CorridorBar({ tool, setTool, resources, reveal = SHOW_ALL }: Pick<BarPr
   );
 }
 
+/** A footprint's mini diagram (view/sizeLayouts.ts): a wedge of a floor, the room's slots filled in. */
+function LayoutDiagramSvg({ shape, size = 1 }: { shape: Shape; size?: number }) {
+  const d = layoutDiagram(shape);
+  return (
+    <svg className="layout-diagram" viewBox={`0 0 ${d.width} ${d.height}`} width={d.width * size} height={d.height * size} aria-hidden>
+      {d.cells.map((c, i) => (
+        <polygon key={i} points={c.pts.join(" ")} className={c.on ? "on" : ""} />
+      ))}
+      <polyline points={d.shaft.join(" ")} className="shaft" />
+    </svg>
+  );
+}
+
+/**
+ * "Sizes & layouts" (#610): one button showing the pick (its diagram, "Plaza · 2×2"), opening a
+ * popover with a row per size, smallest first, and its layouts across the row. R still turns it.
+ */
+function SizesLayouts({ tile, def, shape, pick, resources, deposits, lining, highlight }: {
+  tile: BuildTile; def: RoomDef; shape: Shape; pick: (room: RoomDef, shape: Shape) => void;
+  resources: Record<string, number>; deposits: string[]; lining: string; highlight: string | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener("pointerdown", away);
+    return () => window.removeEventListener("pointerdown", away);
+  }, [open]);
+  const surface = def.size === "surface";
+  const layouts = shapesFor(def).length;
+  const wants = tile.members.some((m) => highlight === `room:${m.id}` && m.id !== def.id);
+  return (
+    <span className="sizes-layouts" ref={box}>
+      <button
+        className={`btn sm sizes-btn${open ? " on" : ""}${wants ? " pulse" : ""}`}
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        aria-label={`Sizes & layouts: ${pickLabel(tile, def, shape) || def.name}`}
+        title={`Sizes & layouts: every size and shape this room comes in${layouts > 1 ? " (R turns it)" : ""}`}
+      >
+        {/* Compact: the room's name is just beside it, so only the shape. */}
+        {!surface && <LayoutDiagramSvg shape={shape} size={0.42} />}
+        <span className="pick">{surface ? "Sizes" : shapeText(shape)}</span>
+        <span className="caret" aria-hidden>▾</span>
+        {layouts > 1 && <kbd>R</kbd>}
+      </button>
+      {open && (
+        <div className="panel sizes-pop" role="dialog" aria-label="Sizes and layouts">
+          {sizeRows(tile.members).map(({ room, shapes }) => {
+            const why = siteRefusal(room.id, deposits) ?? missingCost(resources, room.id, liningExtra(room, lining));
+            return (
+              <div key={room.id} className={`size-row${why ? " short" : ""}${highlight === `room:${room.id}` && room.id !== def.id ? " pulse" : ""}`}>
+                <div className="size-head">
+                  <span className="size-name">{room.name}</span>
+                  <Amounts amounts={withExtra(room.id, liningExtra(room, lining))} have={resources} />
+                  {why && <span className="why">{why}</span>}
+                </div>
+                <div className="size-cards">
+                  {shapes.map((s) => {
+                    const on = room.id === def.id && s[0] === shape[0] && s[1] === shape[1];
+                    return (
+                      <button
+                        key={shapeKey(s)}
+                        className={`layout-card${on ? " on" : ""}`}
+                        aria-pressed={on}
+                        title={`${room.name}${room.size === "surface" ? "" : `, ${shapeHint(s)}`}${why ? `. ${why}` : ""}`}
+                        onClick={() => {
+                          if (room.family) lastVariant[room.family] = room.id;
+                          pick(room, s);
+                          setOpen(false);
+                        }}
+                      >
+                        {room.size !== "surface" && <LayoutDiagramSvg shape={s} />}
+                        <span>{room.size === "surface" ? "Pick" : shapeText(s)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+          {layouts > 1 && (
+            <p className="k sizes-foot">
+              <kbd>R</kbd> turns it while placing
+            </p>
+          )}
+        </div>
+      )}
+    </span>
+  );
+}
+
 /**
  * The tool bar: along the bottom while something is in hand, with only the choices that go with
- * it. A room: its size (a family's members), which way round, what its walls are built in, and
+ * it. A room: its sizes and layouts (a family's members, which way round), what its walls are built in, and
  * what all that comes to. Corridors: what the tool does. Nothing in hand: no bar.
  */
-export function ToolBar({ tool, setTool, resources, rotate, highlight, deposits, lining, setLining, reveal = SHOW_ALL }: BarProps) {
+export function ToolBar({ tool, setTool, resources, highlight, deposits, lining, setLining, reveal = SHOW_ALL }: BarProps) {
   if (!tool) return null;
   // With a mouse: the keys that move the camera without putting the tool down (#585).
   const done = (
@@ -585,7 +680,6 @@ export function ToolBar({ tool, setTool, resources, rotate, highlight, deposits,
   const def = roomDef(tool.room);
   const tile = shownTiles(reveal).find((t) => t.members.some((m) => m.id === def.id));
   const lined = canLineType(def);
-  const shapes = shapesFor(def);
   const extra = liningExtra(def, lining, tool.shape);
   const refusal = siteRefusal(def.id, deposits) ?? missingCost(resources, def.id, extra);
   return (
@@ -594,30 +688,8 @@ export function ToolBar({ tool, setTool, resources, rotate, highlight, deposits,
         <span className="swatch" />
         {def.name}
       </span>
-      {tile && tile.members.length > 1 && (
-        <span className="seg" role="group" aria-label="Size">
-          {tile.members.map((m) => {
-            const why = siteRefusal(m.id, deposits);
-            return (
-              <button
-                key={m.id}
-                className={`${m.id === def.id ? "on" : ""}${why ? " short" : ""}${highlight === `room:${m.id}` && m.id !== def.id ? " pulse" : ""}`}
-                title={`${m.name}: ${SIZE_NAMES[m.size]?.toLowerCase()}, ${costWords(m.cost) || "free"}${why ? `. ${why}` : ""}`}
-                onClick={() => setTool(buildTool(m))}
-                aria-pressed={m.id === def.id}
-              >
-                {variantLabel(tile, m)}
-              </button>
-            );
-          })}
-        </span>
-      )}
-      {def.size !== "surface" && (
-        <button className="btn sm" onClick={rotate} disabled={shapes.length < 2} title={shapes.length < 2 ? "This room only goes one way round" : "Turn it the other way round (R)"}>
-          <Icon id="rotate" size={13} />
-          {tool.shape[0]}×{tool.shape[1]}
-          {shapes.length > 1 && <kbd>R</kbd>}
-        </button>
+      {tile && hasChoices(tile.members) && (
+        <SizesLayouts tile={tile} def={def} shape={tool.shape} pick={(room, shape) => setTool({ kind: "build", room: room.id, shape })} resources={resources} deposits={deposits} lining={lining} highlight={highlight} />
       )}
       {lined && reveal.shown("tool:linings") && (
         <WallPicker value={lining} onPick={setLining} resources={resources} costOf={(id) => liningExtra(def, id, tool.shape)} per="on its cost, no extra build time" />

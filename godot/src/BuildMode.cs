@@ -18,7 +18,9 @@ namespace DowntownMars;
 /// </summary>
 public partial class BuildMode : Node3D
 {
-    record Room(string Id, string Name, string Category, int[][] Shapes, bool Surface, string Cost, string? Key, string? Locked, string? Short, JsonElement Card, bool Lineable, JsonElement? InLining);
+    record Room(string Id, string Name, string Category, int[][] Shapes, bool Surface, string Cost, string? Key, string? Locked, string? Short, JsonElement Card, bool Lineable, JsonElement? InLining, string[]? Sizes);
+    /// <summary>A footprint's mini diagram (the bridge's, from view/sizeLayouts.ts): its box, the shaft's edge, and every slot, the room's filled in.</summary>
+    record Diagram(float W, float H, Vector2[] Shaft, (Vector2[] pts, bool on)[] Cells);
 
     readonly Action<object> _send;
     readonly PanelContainer _strip = new();
@@ -53,6 +55,13 @@ public partial class BuildMode : Node3D
     readonly MeshInstance3D _spot = new() { Name = "Spot", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly StandardMaterial3D _spotsFaint = Spot(0.12f), _spotHover = Spot(0.3f);
     List<Room> _palette = new();
+    Dictionary<string, Diagram> _diagrams = new();
+    /// <summary>Sizes & layouts (#610): the pick on a button in the strip, and a popover of mini diagrams, a row per size.</summary>
+    readonly HBoxContainer _sizesBox = new() { Visible = false };
+    readonly Button _sizesButton = new() { ToggleMode = true, FocusMode = Control.FocusModeEnum.None };
+    readonly DiagramView _sizesPick = new(0.42f);
+    readonly PanelContainer _sizes = new() { Visible = false };
+    readonly VBoxContainer _sizeRows = new();
     List<(string id, string name, Color color)> _cats = new();
     string? _open;
     double _toastUntil, _clock;
@@ -112,12 +121,17 @@ public partial class BuildMode : Node3D
         _row.AddThemeConstantOverride("v_separation", 4);
         _strip.AddChild(_row);
         _row.AddChild(new VSeparator());
+        _sizesBox.AddThemeConstantOverride("separation", 4);
+        _sizesBox.AddChild(_sizesPick);
+        _sizesBox.AddChild(_sizesButton);
+        _sizesButton.Pressed += () => ShowSizes(!_sizes.Visible);
+        _row.AddChild(_sizesBox);
         _demolishButton.Pressed += ToggleDemolish;
         _demolishButton.AddThemeColorOverride("font_color", new Color("#f0a090"));
         _row.AddChild(_demolishButton);
         _undoButton.Pressed += () => UndoPressed?.Invoke();
         _row.AddChild(_undoButton);
-        var hint = new Label { Text = "R rotates · Esc or right-click cancels", VerticalAlignment = VerticalAlignment.Center };
+        var hint = new Label { Text = "R turns it · Esc or right-click cancels", VerticalAlignment = VerticalAlignment.Center };
         Style(hint, 12, new Color("#a8927e"));
         _row.AddChild(hint);
 
@@ -131,6 +145,11 @@ public partial class BuildMode : Node3D
         _rooms.AddThemeConstantOverride("h_separation", 4);
         _rooms.AddThemeConstantOverride("v_separation", 4);
         popupRows.AddChild(_rooms);
+
+        _sizes.AddThemeStyleboxOverride("panel", Live.Panel());
+        _sizeRows.AddThemeConstantOverride("separation", 8);
+        _sizes.AddChild(_sizeRows);
+        hud.AddChild(_sizes);
 
         _card.AddThemeStyleboxOverride("panel", Live.Panel());
         _card.Visible = false;
@@ -318,6 +337,7 @@ public partial class BuildMode : Node3D
         Tool = null;
         Corridor = null;
         Demolishing = false;
+        RefreshSizes();
         _demolishButton.ButtonPressed = false;
         _ghost.Visible = false;
         _spots.Visible = _spot.Visible = false;
@@ -345,7 +365,15 @@ public partial class BuildMode : Node3D
             r.TryGetProperty("short", out var s2) ? s2.GetString() : null,
             r.GetProperty("card").Clone(),
             r.TryGetProperty("lineable", out var ln) && ln.GetBoolean(),
-            r.TryGetProperty("inLining", out var il) ? il.Clone() : null)).ToList();
+            r.TryGetProperty("inLining", out var il) ? il.Clone() : null,
+            r.TryGetProperty("sizes", out var sz) ? sz.EnumerateArray().Select(x => x.GetString()!).ToArray() : null)).ToList();
+        _diagrams = msg.TryGetProperty("diagrams", out var dg)
+            ? dg.EnumerateObject().ToDictionary(d => d.Name, d => new Diagram(
+                d.Value.GetProperty("width").GetSingle(),
+                d.Value.GetProperty("height").GetSingle(),
+                Points(d.Value.GetProperty("shaft")),
+                d.Value.GetProperty("cells").EnumerateArray().Select(c => (Points(c.GetProperty("pts")), c.GetProperty("on").GetBoolean())).ToArray()))
+            : new();
         _linings = msg.TryGetProperty("linings", out var lns)
             ? lns.EnumerateArray().Select(f => (f.GetProperty("id").GetString()!, f.GetProperty("name").GetString()!, f.GetProperty("cost").GetString()!, f.GetProperty("hint").GetString()!)).ToList()
             : new();
@@ -372,6 +400,156 @@ public partial class BuildMode : Node3D
         }
         FitStrip();
         RefreshRooms();
+    }
+
+    static Vector2[] Points(JsonElement flat)
+    {
+        var xs = flat.EnumerateArray().Select(v => v.GetSingle()).ToArray();
+        return Enumerable.Range(0, xs.Length / 2).Select(i => new Vector2(xs[2 * i], xs[2 * i + 1])).ToArray();
+    }
+
+    // ---- Sizes & layouts (#610) ----
+
+    /// <summary>A footprint's mini diagram, drawn from the bridge's polygons: faint slots, the room's in its category's colour, the shaft dashed in blue.</summary>
+    partial class DiagramView : Control
+    {
+        readonly float _scale;
+        Diagram? _d;
+        Color _fill = new("#e07a3f");
+        public DiagramView(float scale)
+        {
+            _scale = scale;
+            MouseFilter = MouseFilterEnum.Ignore;
+            SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        }
+        public void Show(Diagram? d, Color fill)
+        {
+            _d = d;
+            _fill = fill;
+            Visible = d != null;
+            CustomMinimumSize = d == null ? Vector2.Zero : new Vector2(d.W, d.H) * _scale;
+            QueueRedraw();
+        }
+        public override void _Draw()
+        {
+            if (_d == null) return;
+            DrawSetTransform(Vector2.Zero, 0, new Vector2(_scale, _scale));
+            foreach (var (pts, on) in _d.Cells)
+            {
+                DrawColoredPolygon(pts, on ? _fill : new Color(1, 1, 1, 0.05f));
+                DrawPolyline(pts.Append(pts[0]).ToArray(), on ? new Color("#1a0f0d") : new Color(0.66f, 0.55f, 0.49f, 0.33f), 0.7f, true);
+            }
+            DrawPolyline(_d.Shaft, new Color(0.5f, 0.69f, 0.88f, 0.85f), 1.6f, true);
+        }
+    }
+
+    static string ShapeText(int[] s) => $"{s[0]}×{s[1]}";
+    Diagram? DiagramOf(Room r, int[] s) => r.Surface ? null : _diagrams.GetValueOrDefault($"{s[0]}x{s[1]}");
+
+    /// <summary>The rooms behind the one in hand's Sizes & layouts, smallest first, or null when it has nothing to choose.</summary>
+    List<Room>? SizesOf(Room? r) => r?.Sizes?.Select(id => _palette.FirstOrDefault(p => p.Id == id)).OfType<Room>().ToList();
+
+    /// <summary>The button in the strip: the pick's diagram and "Plaza · 2×2", there while the room in hand has sizes or layouts.</summary>
+    void RefreshSizes()
+    {
+        var r = _palette.FirstOrDefault(p => p.Id == Tool);
+        var sizes = SizesOf(r);
+        var was = _sizesBox.Visible;
+        _sizesBox.Visible = r != null && sizes != null;
+        if (!_sizesBox.Visible)
+        {
+            ShowSizes(false);
+            if (was) FitStrip();
+            return;
+        }
+        var shape = r!.Shapes[_shape];
+        _sizesPick.Show(DiagramOf(r, shape), CategoryColor(r.Category));
+        var name = sizes!.Count > 1 ? r.Name : "";
+        var pick = r.Surface ? name : name.Length > 0 ? $"{name} · {ShapeText(shape)}" : ShapeText(shape);
+        _sizesButton.Text = $"Sizes & layouts: {pick}{(r.Shapes.Length > 1 ? "  [R]" : "")}";
+        _sizesButton.TooltipText = "Every size and shape this room comes in" + (r.Shapes.Length > 1 ? " (R turns it)" : "");
+        if (_sizes.Visible) ShowSizes(true);
+        if (!was) FitStrip();
+    }
+
+    /// <summary>Open (or refresh) the popover above the button: a row per size, its layouts across it; or close it.</summary>
+    void ShowSizes(bool on)
+    {
+        var r = _palette.FirstOrDefault(p => p.Id == Tool);
+        var sizes = SizesOf(r);
+        _sizes.Visible = on && sizes != null;
+        _sizesButton.SetPressedNoSignal(_sizes.Visible);
+        foreach (var c in _sizeRows.GetChildren())
+        {
+            _sizeRows.RemoveChild(c);
+            c.QueueFree();
+        }
+        ShowCard();
+        if (!_sizes.Visible) return;
+        foreach (var m in sizes!)
+        {
+            var lined = Lined(m);
+            var why = m.Locked ?? (lined is JsonElement l ? (l.TryGetProperty("short", out var sh) ? sh.GetString() : null) : m.Short);
+            var head = new Label { Text = $"{m.Name}   {(lined is JsonElement l2 ? l2.GetProperty("cost").GetString() : m.Cost)}" };
+            Style(head, 13, new Color("#f3e6d8"));
+            _sizeRows.AddChild(head);
+            if (why != null)
+            {
+                var w = new Label { Text = why, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(240, 0) };
+                Style(w, 12, Tones["bad"]);
+                _sizeRows.AddChild(w);
+            }
+            var cards = new HBoxContainer();
+            cards.AddThemeConstantOverride("separation", 6);
+            _sizeRows.AddChild(cards);
+            for (var i = 0; i < m.Shapes.Length; i++)
+            {
+                var s = m.Shapes[i];
+                var on2 = m.Id == Tool && i == _shape;
+                var card = new Button { ToggleMode = true, ButtonPressed = on2, FocusMode = Control.FocusModeEnum.None, TooltipText = $"{m.Name}{(m.Surface ? "" : $", {s[0]} wide × {s[1]} deep")}{(why != null ? $". {why}" : "")}" };
+                if (why != null) card.Modulate = new Color(1, 1, 1, 0.55f);
+                var inner = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+                inner.AddThemeConstantOverride("separation", 2);
+                var view = new DiagramView(1f);
+                view.Show(DiagramOf(m, s), CategoryColor(m.Category));
+                view.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+                inner.AddChild(view);
+                var t = new Label { Text = m.Surface ? "Pick" : ShapeText(s), HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+                Style(t, 12, Tones["k"]);
+                inner.AddChild(t);
+                inner.Position = new Vector2(6, 4);
+                card.AddChild(inner);
+                card.CustomMinimumSize = inner.GetCombinedMinimumSize() + new Vector2(12, 8);
+                var (id, index) = (m.Id, i);
+                card.Pressed += () => Choose(id, index);
+                cards.AddChild(card);
+            }
+        }
+        if (r!.Shapes.Length > 1)
+        {
+            var foot = new Label { Text = "R turns it while placing" };
+            Style(foot, 12, Tones["k"]);
+            _sizeRows.AddChild(foot);
+        }
+        CallDeferred(nameof(PlaceSizes));
+    }
+
+    void PlaceSizes()
+    {
+        if (!_sizes.Visible) return;
+        _sizes.ResetSize();
+        var x = Mathf.Clamp(_sizesBox.GlobalPosition.X, 10, RightEdge - _sizes.Size.X - 10);
+        _sizes.Position = new Vector2(x, _strip.Position.Y - _sizes.Size.Y - 8);
+    }
+
+    /// <summary>A card picked: that size in hand, in that layout, and the popover shut.</summary>
+    void Choose(string id, int shape)
+    {
+        if (Tool != id) Pick(id);
+        _shape = shape;
+        _lastHover = null;
+        ShowSizes(false);
+        RefreshSizes();
     }
 
     static readonly Dictionary<(Color, int), Texture2D> Swatches = new();
@@ -415,6 +593,7 @@ public partial class BuildMode : Node3D
             c.QueueFree();
         }
         _popup.Visible = _open != null && _strip.Visible;
+        RefreshSizes();
         if (!_popup.Visible) return;
         var list = _palette.Where(r => r.Category == _open).ToList();
         // Access starts with the corridor tool: its finishes, bulkheads, windows, and Erase.
@@ -526,7 +705,7 @@ public partial class BuildMode : Node3D
     void ShowCard()
     {
         var room = _palette.FirstOrDefault(r => r.Id == (_pointed ?? Tool));
-        _card.Visible = room != null && _popup.Visible;
+        _card.Visible = room != null && _popup.Visible && !_sizes.Visible;
         if (room == null || !_card.Visible) return;
         foreach (var c in _cardRows.GetChildren())
         {
@@ -770,6 +949,7 @@ public partial class BuildMode : Node3D
     {
         var r = _palette.FirstOrDefault(r => r.Id == Tool);
         if (r != null) _shape = (_shape + 1) % r.Shapes.Length;
+        RefreshSizes();
         ShowCard();
     }
 

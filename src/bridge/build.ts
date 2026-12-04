@@ -14,7 +14,8 @@ import { roomSide } from "../sim/windows";
 import { EMPTY_CHAIN, extendChain, type Chain } from "../view/corridorPlan";
 import { proposalSummary, type ProposalSummary } from "../view/corridorProposal";
 import type { Proposal } from "../view/types";
-import { CATEGORY_NAMES, CATEGORY_ORDER, HOTKEYS, shapesFor } from "../view/buildCatalog";
+import { buildTiles, CATEGORY_NAMES, CATEGORY_ORDER, HOTKEYS, shapesFor } from "../view/buildCatalog";
+import { allDiagrams, hasChoices, type LayoutDiagram } from "../view/sizeLayouts";
 import { corridorCommand, edgeHoverFor, hoverSpan, liningFields, locationFor, surfaceSpots } from "../view/interaction";
 import { buildLiningCost, canLineAt, liningById, liningCost, liningId, MATERIALS, type WallStep } from "../sim/materials";
 import { surfaceSpotGeometry } from "../render3d/scenery3d";
@@ -49,6 +50,8 @@ export interface PaletteRoom {
   lineable: boolean;
   /** Built in each lining but bare rock (by its first shape): the whole cost as one, whether it's short, and the card's cost lines. */
   inLining?: Record<string, { cost: string; short?: string; cardCost: CardContent["cost"] }>;
+  /** Its family's members, smallest first (itself included), when it has sizes or layouts to choose from (#610). */
+  sizes?: string[];
 }
 
 /** What building a room (its first shape) in a lining adds to its cost. */
@@ -65,6 +68,8 @@ export interface PaletteMessage {
   rooms: PaletteRoom[];
   /** The building materials rooms can be built in (T-038), bare rock first: what each adds a cell, and what it does. */
   linings: { id: string; name: string; cost: string; hint: string }[];
+  /** A mini diagram for every room shape, keyed "4x1" (view/sizeLayouts.ts), for the Sizes & layouts popover (#610). */
+  diagrams: Record<string, LayoutDiagram>;
   /** The corridor tool (in Access): its finishes, and bulkheads and windows, with what they cost. */
   corridors: { finishes: { id: string; name: string; cost: string; hint: string }[]; bulkhead: string; windows: string };
 }
@@ -76,9 +81,11 @@ const costText = (cost: Record<string, number>) =>
 
 export function palette(state: SimState): PaletteMessage {
   const gates = holeGates(state);
-  const rooms = roomDefs
-    .filter((d) => d.buildable)
+  const buildable = roomDefs.filter((d) => d.buildable);
+  const tiles = buildTiles(buildable);
+  const rooms = buildable
     .map((d) => {
+      const tile = tiles.find((t) => t.members.includes(d));
       const lineable = d.size !== "surface" && canLineAt(d.id, { kind: "ring", floor: 1, ring: 1, slot: 0, w: 1, d: 1 });
       const inLining = lineable
         ? Object.fromEntries(
@@ -102,6 +109,7 @@ export function palette(state: SimState): PaletteMessage {
         card: roomCard(d, state.resources, siteRefusal(d.id, gates)),
         lineable,
         ...(inLining ? { inLining } : {}),
+        ...(tile && hasChoices(tile.members) ? { sizes: tile.members.map((m) => m.id) } : {}),
       };
     });
   const used = new Set(rooms.map((r) => r.category));
@@ -110,6 +118,7 @@ export function palette(state: SimState): PaletteMessage {
     type: "palette",
     categories: CATEGORY_ORDER.filter((c) => used.has(c)).map((id) => ({ id, name: CATEGORY_NAMES[id] ?? id, color: cssColor(CATEGORY_COLORS[id] ?? 0x888888) })),
     rooms,
+    diagrams: allDiagrams(buildable),
     linings: MATERIALS.walls.map((w, i) => ({
       id: liningId(w),
       name: w.name,
