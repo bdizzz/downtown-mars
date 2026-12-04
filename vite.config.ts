@@ -222,9 +222,19 @@ function saveGodotScene(): Plugin {
   };
 }
 
+/**
+ * Dev ports stay clear of Vite's defaults (5173 and up, 4173 for preview),
+ * which other projects on this machine use too: 5380 is Bryon's own game (and
+ * its saves), and scripts/try.mjs gives other checkouts 5381–5399.
+ */
+const DEV_PORT = 5380;
+const PREVIEW_PORT = 4380;
+
 export default defineConfig({
   // Relative paths, so the build runs from any folder (itch.io serves games from a sub-path).
   base: "./",
+  server: { port: DEV_PORT, strictPort: true },
+  preview: { port: PREVIEW_PORT, strictPort: true },
   plugins: [react(), saveLayouts(), saveGodotScene(), gitBranch(), prTitle(), dropDevSaves(), ...offline()],
   worker: { format: "es" },
   define: {

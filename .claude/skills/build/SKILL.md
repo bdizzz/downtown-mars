@@ -63,7 +63,7 @@ Work as CLAUDE.md says: brain and face, data in JSON, deterministic sim. Read on
 ## 5. Check it
 
 - `npm test` (unit tests and the scripted playthroughs). For `src/bridge` changes also `npx tsc --noEmit -p tsconfig.node.json`; for Godot, `cd godot && dotnet build` and a test run as in "Testing the viewer" in `docs/PLAN-GODOT.md`.
-- Browser check for anything visible: start the dev server with preview_start and use **http://[::1]:5173**, never `localhost:5173`, so Bryon's own saves aren't touched. Take a screenshot of the change for the PR.
+- Browser check for anything visible: start the dev server with preview_start and use **http://[::1]:5380**, never `localhost:5380`, so Bryon's own saves aren't touched. Take a screenshot of the change for the PR.
 - If something can't be checked (a long-game balance effect, say), say so in the PR rather than skipping it silently.
 - **Review the diff** before opening the PR: run the `code-review` skill at `low` on the branch (`git diff origin/<base>...`). Fix what it confirms, in this PR; anything out of scope goes in the PR description as a note, not a fix. Skip it for doc-only changes.
 
